@@ -36,16 +36,24 @@ jobs:
           java -cp "classes:dependency/*" ru.mts.itmo.finalwork.App
           EOF
           chmod +x demo-package/run.sh
+          cat > demo-package/run.bat <<'EOF'
+          @echo off
+          cd /d "%~dp0"
+          java -cp "classes;dependency/*" ru.mts.itmo.finalwork.App
+          pause
+          EOF
           cat > demo-package/README.txt <<'EOF'
           Учебный магазин — локальный запуск
           
           Требуется Java 21.
           
+          Windows:
+            Дважды щёлкните run.bat
+            Или выполните в PowerShell:
+            java -cp "classes;dependency/*" ru.mts.itmo.finalwork.App
+          
           Linux/macOS:
             ./run.sh
-          
-          Windows PowerShell:
-            java -cp "classes;dependency/*" ru.mts.itmo.finalwork.App
           
           Затем откройте http://127.0.0.1:8080
           Остановка: Ctrl+C
