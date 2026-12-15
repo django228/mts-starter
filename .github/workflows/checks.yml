@@ -23,6 +23,11 @@ jobs:
           java-version: "21"
           cache: maven
 
+      - name: Show tool versions
+        run: |
+          java -version
+          mvn -version
+
       - name: Install Chromium
         run: mvn -B -ntp test-compile exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install --with-deps chromium"
 
