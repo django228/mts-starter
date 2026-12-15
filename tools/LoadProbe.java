@@ -13,7 +13,7 @@ class LoadProbe {
         URI base=URI.create(args[0]);
         if(!base.getScheme().equals("http")||!Set.of("127.0.0.1","localhost","[::1]","::1").contains(base.getHost())||base.getUserInfo()!=null||base.getQuery()!=null||!(base.getPath().isEmpty()||base.getPath().equals("/")))throw new IllegalArgumentException("Разрешён только локальный учебный HTTP-стенд");
         int total=args.length>1?Integer.parseInt(args[1]):100,threads=args.length>2?Integer.parseInt(args[2]):2;
-        if(total<10||total>200||threads<1||threads>4)throw new IllegalArgumentException("Запросы 10..200, пользователи 1..4");
+        if(total<10||total>200||threads<1||threads>2)throw new IllegalArgumentException("Запросы 10..200, пользователи 1..2");
         Path out=Path.of("artifacts","load_"+Instant.now().toEpochMilli());Files.createDirectories(out);
         List<Sample> samples=Collections.synchronizedList(new ArrayList<>());AtomicInteger sequence=new AtomicInteger();
         try(HttpClient client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).followRedirects(HttpClient.Redirect.NEVER).build()) {
