@@ -25,6 +25,8 @@ class UnitStudentTest {
     void UT02_discountBoundary() {
         assertEquals(2000, OrderService.totalRub(2));
         assertEquals(2700, OrderService.totalRub(3));
+        assertEquals(3600, OrderService.totalRub(4));
+        assertEquals(4500, OrderService.totalRub(5));
     }
 
     @Test
