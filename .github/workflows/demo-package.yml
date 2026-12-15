@@ -1,0 +1,60 @@
+name: Build local demo package
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Get the project
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Build application and copy runtime dependencies
+        run: |
+          mvn -B -ntp -DskipTests package dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/dependency
+
+      - name: Prepare run scripts
+        run: |
+          mkdir -p demo-package
+          cp -r target/classes demo-package/classes
+          cp -r target/dependency demo-package/dependency
+          cat > demo-package/run.sh <<'EOF'
+          #!/usr/bin/env bash
+          set -e
+          cd "$(dirname "$0")"
+          java -cp "classes:dependency/*" ru.mts.itmo.finalwork.App
+          EOF
+          chmod +x demo-package/run.sh
+          cat > demo-package/README.txt <<'EOF'
+          Учебный магазин — локальный запуск
+          
+          Требуется Java 21.
+          
+          Linux/macOS:
+            ./run.sh
+          
+          Windows PowerShell:
+            java -cp "classes;dependency/*" ru.mts.itmo.finalwork.App
+          
+          Затем откройте http://127.0.0.1:8080
+          Остановка: Ctrl+C
+          Данные находятся в H2 in-memory и очищаются после остановки.
+          EOF
+
+      - name: Upload local demo package
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-demo-package
+          path: demo-package/
+          if-no-files-found: error
