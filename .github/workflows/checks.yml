@@ -1,0 +1,62 @@
+name: Test the учебный магазин
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Get the project
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Install Chromium
+        run: mvn -B -ntp test-compile exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install --with-deps chromium"
+
+      - name: Check the environment
+        run: java tools/RunChecks.java preflight
+
+      - name: Run all scenarios
+        run: java tools/RunChecks.java full
+
+      - name: Run smoke scenarios
+        run: java tools/RunChecks.java smoke
+
+      - name: Check the expected failure
+        shell: bash
+        run: |
+          set +e
+          java tools/RunChecks.java failure
+          status=$?
+          set -e
+
+          if [ "$status" -eq 0 ]; then
+            echo "The controlled failure was not detected."
+            exit 1
+          fi
+
+          echo "The controlled failure was detected as expected (exit code $status)."
+
+      - name: Save test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            artifacts/
+            target/surefire-reports/
+            target/allure-results/
+          if-no-files-found: warn
