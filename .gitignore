@@ -1,0 +1,7 @@
+target/
+artifacts/
+.playwright/
+.m2/
+.idea/
+*.iml
+.DS_Store
