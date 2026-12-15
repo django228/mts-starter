@@ -32,8 +32,28 @@ jobs:
       - name: Run all scenarios
         run: java tools/RunChecks.java full
 
+      - name: Repeat the full suite
+        run: java tools/RunChecks.java full
+
       - name: Run smoke scenarios
         run: java tools/RunChecks.java smoke
+
+      - name: Run the small load experiment
+        shell: bash
+        run: |
+          mvn -B -ntp compile exec:java -Dexec.mainClass=ru.mts.itmo.finalwork.App > app.log 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true; wait "$app_pid" 2>/dev/null || true' EXIT
+
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/api/health >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          curl -fsS http://127.0.0.1:8080/api/health >/dev/null
+          java tools/LoadProbe.java http://127.0.0.1:8080 100 2
 
       - name: Check the expected failure
         shell: bash
@@ -59,4 +79,5 @@ jobs:
             artifacts/
             target/surefire-reports/
             target/allure-results/
+            app.log
           if-no-files-found: warn
