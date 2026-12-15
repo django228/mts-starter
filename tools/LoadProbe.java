@@ -17,18 +17,23 @@ class LoadProbe {
         Path out=Path.of("artifacts","load_"+Instant.now().toEpochMilli());Files.createDirectories(out);
         List<Sample> samples=Collections.synchronizedList(new ArrayList<>());AtomicInteger sequence=new AtomicInteger();
         try(HttpClient client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).followRedirects(HttpClient.Redirect.NEVER).build()) {
-            HttpRequest request=HttpRequest.newBuilder(base.resolve("/api/orders")).timeout(Duration.ofSeconds(3)).header("Authorization","Bearer student-alice").GET().build();
-            for(int i=0;i<5;i++){if(client.send(request,HttpResponse.BodyHandlers.discarding()).statusCode()!=200)throw new IllegalStateException("Прогрев не прошёл");}
+            HttpRequest warmup=HttpRequest.newBuilder(base.resolve("/api/orders")).timeout(Duration.ofSeconds(3)).header("Authorization","Bearer student-alice").GET().build();
+            for(int i=0;i<5;i++){if(client.send(warmup,HttpResponse.BodyHandlers.discarding()).statusCode()!=200)throw new IllegalStateException("Прогрев не прошёл");}
             long start=System.nanoTime(),deadline=start+TimeUnit.SECONDS.toNanos(30);
             try(ExecutorService pool=Executors.newFixedThreadPool(threads)) {
                 List<Future<?>> tasks=new ArrayList<>();
-                for(int i=0;i<threads;i++)tasks.add(pool.submit(()->{
-                    while(System.nanoTime()<deadline){int id=sequence.incrementAndGet();if(id>total)break;long before=System.nanoTime();int status=0;
-                        try{status=client.send(request,HttpResponse.BodyHandlers.discarding()).statusCode();}catch(Exception ignored){}
-                        samples.add(new Sample(id,status,(System.nanoTime()-before)/1e6));
-                        try{Thread.sleep(100);}catch(InterruptedException ex){Thread.currentThread().interrupt();break;}
-                    }
-                }));for(Future<?> task:tasks)task.get();
+                for(int i=0;i<threads;i++) {
+                    String user=i%2==0?"alice":"bob";
+                    HttpRequest request=HttpRequest.newBuilder(base.resolve("/api/orders")).timeout(Duration.ofSeconds(3)).header("Authorization","Bearer student-"+user).GET().build();
+                    tasks.add(pool.submit(()->{
+                        while(System.nanoTime()<deadline){int id=sequence.incrementAndGet();if(id>total)break;long before=System.nanoTime();int status=0;
+                            try{status=client.send(request,HttpResponse.BodyHandlers.discarding()).statusCode();}catch(Exception ignored){}
+                            samples.add(new Sample(id,status,(System.nanoTime()-before)/1e6));
+                            try{Thread.sleep(100);}catch(InterruptedException ex){Thread.currentThread().interrupt();break;}
+                        }
+                    }));
+                }
+                for(Future<?> task:tasks)task.get();
             }
             double elapsed=(System.nanoTime()-start)/1e9;List<Double> latency=samples.stream().map(Sample::millis).sorted().toList();
             int errors=(int)samples.stream().filter(s->s.status()!=200).count();
